@@ -35,7 +35,7 @@ in
             Interval = 30;
             Layout = "single";
             ShowClock = true;
-            ShowProgressBar = false;
+            ShowProgressBar = true;
             ShowPhotoDate = false;
             ShowImageDesc = false;
             ShowPeopleDesc = false;
