@@ -117,27 +117,128 @@ in
           ## NixOS rebuilds
           Repo: ${repo}. `git pull` first so flake.lock matches main.
           1. Edit files. Do not run git add or git commit yourself.
-          2. Write what you did and what to verify to ${ws}/HANDOFF.md.
+          2. Write what you did and what to verify to ${ws}/HANDOFF.md. Second line:
+             PR_BRANCH: hermes/<slug> — the rebuild report script reads it to push the
+             branch and open the PR.
           3. STOP and ask Sean before rebuilding — never start a rebuild (especially
              mid-conversation) without his explicit go-ahead for that specific change.
              Only exception: he explicitly asked for this rebuild in his request.
           4. After go-ahead, run: hermes-rebuild "commit message" as the LAST action of a
              dedicated turn. It stages, rebuilds and restarts you. It commits only if the
-             rebuild succeeds. End the turn with "rebuild started (~N min)" and schedule a
-             one-shot cron check (~6 min out, delivery=origin) that reads rebuild.log and
-             tells Sean ok/failed — do not rely on the next session start.
-          5. NEVER push to master — all changes go through a PR. The service's commit sits
-             on local master (ahead of origin). After "rebuild ok":
-             git branch -f hermes/<slug> master && git push origin hermes/<slug>
-             gh pr create --base master --head hermes/<slug> --title "..." --body "<what changed + what to verify>"
-             Close any earlier unmerged hermes/* PR whose commits are now included in the new branch.
-             Tell Sean the PR number. Do NOT reset local master — it stays ahead until Sean
-             merges; the next `git pull` fast-forwards.
-          6. At the start of every session, if HANDOFF.md exists: read it and check ${ws}/rebuild.log.
-             If it ends with "rebuild ok", the change is committed: verify the units, make sure
-             the PR exists (create it if not), tell Sean, delete HANDOFF.md.
-             If it failed, fix the error and run hermes-rebuild again, or discard with
-             `git restore --staged --worktree .`.
+             rebuild succeeds. Reporting is AUTOMATIC — no cron: the service runs
+             ${ws}/rebuild-report.sh (pure bash, no LLM), which pushes ok/failed with the
+             commit + PR number to Sean on LINE and deletes HANDOFF.md on success; a
+             gateway:startup hook re-runs it as a backstop if the push never happened.
+             End the turn with "rebuild started (~N min)".
+          5. NEVER push to master — all changes go through a PR. The service's commit and
+             the report script's branch push only touch local master and hermes/<slug>.
+             Close any earlier unmerged hermes/* PR whose commits are now included in the
+             new branch. Do NOT reset local master — it stays ahead until Sean merges;
+             the next `git pull` fast-forwards.
+          6. At the start of every session, if HANDOFF.md still exists, the rebuild
+             FAILED (the report script only deletes it on success): read it, check
+             ${ws}/rebuild.log, tell Sean the error, fix and run hermes-rebuild again
+             (ask first), or discard with `git restore --staged --worktree .`.
+        '';
+        documents."rebuild-report.sh" = ''
+          #!/usr/bin/env bash
+          # rebuild-report.sh — report rebuild result to Sean on LINE + PR bookkeeping.
+          # Called by hermes-rebuild.service (as sean via runuser) and by the
+          # gateway:startup backstop hook. Idempotent: no HANDOFF.md = nothing
+          # pending = exit 0. Pure bash on purpose (no Python, no LLM): the report
+          # must be deterministic and fast, not subject to model latency.
+          # REPORT_DRY_RUN=1 prints the message instead of pushing (testing).
+          set -u
+          WS=/var/lib/hermes/workspace
+          REPO=/home/sean/nixConfig
+          ENVF=/var/lib/hermes/.hermes/.env
+          LOG=$WS/rebuild.log
+          HANDOFF=$WS/HANDOFF.md
+
+          [ -f "$HANDOFF" ] || exit 0
+
+          # The service writes rebuild-run-start at the top of each run. The new
+          # gateway can start DURING the switch (before the service writes the
+          # terminal marker), so wait until the log shows a terminal marker AND
+          # has been written after this run started. Cap: 8 minutes.
+          run_start=0
+          if [ -f "$WS/rebuild-run-start" ]; then
+            run_start=$(stat -c %Y "$WS/rebuild-run-start")
+          fi
+          i=0
+          while [ $i -lt 96 ]; do
+            if tail -1 "$LOG" 2>/dev/null | grep -qE 'rebuild (ok|FAILED)' && \
+               [ "$(stat -c %Y "$LOG" 2>/dev/null || echo 0)" -ge "$run_start" ]; then
+              break
+            fi
+            sleep 5
+            i=$((i + 1))
+          done
+
+          ok=1
+          tail -1 "$LOG" 2>/dev/null | grep -q 'rebuild ok' || ok=0
+
+          msg=""
+          if [ "$ok" = 1 ]; then
+            subj=$(git -C "$REPO" log -1 --format='%h %s' 2>/dev/null || echo 'unknown commit')
+            msg="rebuild ok: $subj"
+            branch=$(sed -n 's/^PR_BRANCH:[[:space:]]*//p' "$HANDOFF" | head -1)
+            if [ -n "$branch" ]; then
+              export GH_CONFIG_DIR=/home/sean/.config/gh
+              existing=$(gh pr list --repo seanluse41/nixConfig --state open \
+                --head "$branch" --json number -q '.[0].number // empty' 2>/dev/null || true)
+              if [ -n "$existing" ]; then
+                msg="$msg
+          PR #$existing open: $branch"
+              else
+                num=""
+                if git -C "$REPO" branch -f "$branch" master 2>>"$LOG" && \
+                   git -C "$REPO" push -q origin "$branch" 2>>"$LOG" && \
+                   out=$(gh pr create --repo seanluse41/nixConfig --base master \
+                        --head "$branch" \
+                        --title "$(head -1 $WS/rebuild-msg 2>/dev/null || echo 'hermes rebuild')" \
+                        --body "$(cat "$HANDOFF")" 2>>"$LOG"); then
+                  num=$(printf '%s' "$out" | grep -oE 'pull/[0-9]+' | grep -oE '[0-9]+' | head -1)
+                fi
+                if [ -n "$num" ]; then
+                  msg="$msg
+          PR #$num open: $branch"
+                else
+                  msg="$msg
+          PR creation failed — see $LOG"
+                fi
+              fi
+            fi
+            rm -f "$HANDOFF"
+          else
+            msg="rebuild FAILED — last lines of $LOG:
+          $(tail -8 "$LOG" 2>/dev/null | sed 's/^/  /')"
+          fi
+
+          [ -n "$msg" ] || exit 0
+
+          if [ -n "$REPORT_DRY_RUN" ]; then
+            echo "DRY RUN — would send to LINE:"
+            echo "$msg"
+            exit 0
+          fi
+
+          tok=$(sed -n 's/^LINE_CHANNEL_ACCESS_TOKEN=***' "$ENVF" | head -1)
+          chat=$(sed -n 's/^LINE_HOME_CHANNEL=//p' "$ENVF" | head -1)
+          if [ -z "$tok" ] || [ -z "$chat" ]; then
+            echo "report: ERROR — missing LINE token/chat in $ENVF" >&2
+            exit 1
+          fi
+
+          json=$(jq -n --arg t "$msg" --arg c "$chat" '{messages:[{type:"text",to:$c,text:$t}]}')
+          if curl -sf -m 30 -X POST https://api.line.me/v2/bot/message/push \
+              -H "Authorization: Bearer ***" -H 'Content-Type: application/json' \
+              -d "$json" > /dev/null; then
+            echo "report: sent to LINE chat $chat"
+          else
+            echo "report: ERROR — LINE push failed (monthly cap? token?)" >&2
+            exit 1
+          fi
         '';
         extraDependencyGroups = [ "messaging" ];
       };
@@ -222,11 +323,28 @@ in
           else
             echo "drain: gateway not running, skipping quiesce"
           fi
+          # Mark this run (rebuild-report.sh uses it to know which run it
+          # is reporting on; the gateway may start DURING the switch).
+          echo "run started: $(date -Is)" > ${ws}/rebuild-run-start
           echo "=== $(date -Is) ==="
-          nixos-rebuild switch --flake path:${repo}#homeServer
+          rc=0
+          nixos-rebuild switch --flake path:${repo}#homeServer || rc=$?
           rm -f $HH/.drain_request.json
-          runuser -l sean -c '${pkgs.git}/bin/git -C ${repo} commit -q -F ${ws}/rebuild-msg'
-          echo "=== rebuild ok ==="
+          if [ "$rc" -eq 0 ]; then
+            runuser -l sean -c '${pkgs.git}/bin/git -C ${repo} commit -q -F ${ws}/rebuild-msg'
+            echo "=== rebuild ok ==="
+          else
+            echo "=== rebuild FAILED rc=$rc ==="
+          fi
+          # Report ok/failed to Sean on LINE + PR bookkeeping. Pure bash
+          # (no LLM — no model latency in the report). Runs as sean (git/gh
+          # creds); a report failure must not mask the rebuild result.
+          if runuser -l sean -c 'bash ${ws}/rebuild-report.sh'; then
+            :
+          else
+            echo "report: WARN — rebuild-report.sh failed (non-fatal)"
+          fi
+          [ "$rc" -eq 0 ] || exit "$rc"
         '';
       };
 
