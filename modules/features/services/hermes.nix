@@ -128,8 +128,9 @@ in
              rebuild succeeds. Reporting is AUTOMATIC — no cron: the service runs
              ${ws}/rebuild-report.sh (pure bash, no LLM), which pushes ok/failed with the
              commit + PR number to Sean on LINE and deletes HANDOFF.md on success; a
-             gateway:startup hook re-runs it as a backstop if the push never happened.
-             End the turn with "rebuild started (~N min)".
+             gateway:startup hook and a path unit (rebuild.log watcher) re-run it as
+             backstops if the push never happened. End the turn with
+             "rebuild started (no timing promises)".
           5. NEVER push to master — all changes go through a PR. The service's commit and
              the report script's branch push only touch local master and hermes/<slug>.
              Close any earlier unmerged hermes/* PR whose commits are now included in the
@@ -143,12 +144,11 @@ in
         documents."rebuild-report.sh" = ''
           #!/usr/bin/env bash
           # rebuild-report.sh — report rebuild result to Sean on LINE + PR bookkeeping.
-          # Called by hermes-rebuild.service (as sean via runuser) and by the
-          # gateway:startup backstop hook. Idempotent: no HANDOFF.md = nothing
-          # pending = exit 0. Pure bash on purpose (no Python, no LLM): the report
-          # must be deterministic and fast, not subject to model latency.
-          # REPORT_DRY_RUN=1 prints the message instead of pushing (testing).
-          set -u
+          # Called by hermes-rebuild.service (as sean via runuser), the
+          # hermes-rebuild-report.path unit, and the gateway:startup backstop hook.
+          # Idempotent: no HANDOFF.md = nothing pending = exit 0. Pure bash on purpose
+          # (no Python, no LLM): the report must be deterministic and fast, not subject
+          # to model latency. REPORT_DRY_RUN=1 prints instead of pushing (testing).
           WS=/var/lib/hermes/workspace
           REPO=/home/sean/nixConfig
           ENVF=/var/lib/hermes/.hermes/.env
@@ -156,17 +156,20 @@ in
           HANDOFF=$WS/HANDOFF.md
 
           [ -f "$HANDOFF" ] || exit 0
+          # Loop guard (the path backstop re-triggers on log writes): at most one
+          # report per failed run; hermes-rebuild.service clears the guard.
+          [ -f "$WS/rebuild-reported" ] && exit 0
 
           # The service writes rebuild-run-start at the top of each run. The new
           # gateway can start DURING the switch (before the service writes the
           # terminal marker), so wait until the log shows a terminal marker AND
-          # has been written after this run started. Cap: 8 minutes.
+          # has been written after this run started. Cap: 30 minutes.
           run_start=0
           if [ -f "$WS/rebuild-run-start" ]; then
             run_start=$(stat -c %Y "$WS/rebuild-run-start")
           fi
           i=0
-          while [ $i -lt 96 ]; do
+          while [ $i -lt 360 ]; do
             if tail -1 "$LOG" 2>/dev/null | grep -qE 'rebuild (ok|FAILED)' && \
                [ "$(stat -c %Y "$LOG" 2>/dev/null || echo 0)" -ge "$run_start" ]; then
               break
@@ -174,6 +177,10 @@ in
             sleep 5
             i=$((i + 1))
           done
+
+          # A concurrent runner (the service's own report) may have finished the job
+          # while we waited.
+          [ -f "$HANDOFF" ] || exit 0
 
           ok=1
           tail -1 "$LOG" 2>/dev/null | grep -q 'rebuild ok' || ok=0
@@ -209,10 +216,12 @@ in
                 fi
               fi
             fi
-            rm -f "$HANDOFF"
           else
             msg="rebuild FAILED — last lines of $LOG:
           $(tail -8 "$LOG" 2>/dev/null | sed 's/^/  /')"
+            # Set the loop guard BEFORE the push: a re-trigger (log writes from PR
+            # bookkeeping) must not start a second report.
+            touch "$WS/rebuild-reported"
           fi
 
           [ -n "$msg" ] || exit 0
@@ -221,6 +230,15 @@ in
             echo "DRY RUN — would send to LINE:"
             echo "$msg"
             exit 0
+          fi
+
+          # Atomic claim so concurrent runners (service report vs path backstop)
+          # push exactly once: only one can rename HANDOFF (ok) or create the claim
+          # link (failed). Losers exit silently.
+          if [ "$ok" = 1 ]; then
+            mv -f "$HANDOFF" "$HANDOFF.done" 2>/dev/null || exit 0
+          else
+            ln "$WS/rebuild-reported" "$WS/.rebuild-claimed" 2>/dev/null || exit 0
           fi
 
           tok=$(sed -n 's/^LINE_CHANNEL_ACCESS_TOKEN=***' "$ENVF" | head -1)
@@ -325,7 +343,9 @@ in
           fi
           # Mark this run (rebuild-report.sh uses it to know which run it
           # is reporting on; the gateway may start DURING the switch).
+          # Clear report bookkeeping from any earlier failed run.
           echo "run started: $(date -Is)" > ${ws}/rebuild-run-start
+          rm -f ${ws}/rebuild-reported ${ws}/.rebuild-claimed ${ws}/HANDOFF.done
           echo "=== $(date -Is) ==="
           rc=0
           nixos-rebuild switch --flake path:${repo}#homeServer || rc=$?
@@ -346,6 +366,31 @@ in
           fi
           [ "$rc" -eq 0 ] || exit "$rc"
         '';
+      };
+
+      # Third backstop (2026-11-29): if hermes-rebuild.service dies without
+      # reporting (no terminal marker, and the gateway may not restart, so
+      # the startup hook may not fire), any write to rebuild.log triggers the
+      # same idempotent report script. Normal runs: HANDOFF.md is already
+      # gone (or the loop guard is set), so the triggered run exits 0. Its
+      # stdout goes to the journal, NOT the log — the script's own output
+      # must not re-trigger the path unit.
+      systemd.paths."hermes-rebuild-report" = {
+        description = "Trigger rebuild-report.sh when rebuild.log changes";
+        wantedBy = [ "multi-user.target" ];
+        pathConfig = {
+          PathChangedGlobs = [ "${ws}/rebuild.log" ];
+        };
+      };
+      systemd.services."hermes-rebuild-report" = {
+        description = "Run rebuild-report.sh (triggered by the .path unit)";
+        path = [ pkgs.bash pkgs.git pkgs.jq pkgs.gh pkgs.curl ];
+        serviceConfig = {
+          Type = "oneshot";
+          User = "sean";
+          Group = "users";
+        };
+        script = "exec bash ${ws}/rebuild-report.sh";
       };
 
       # Let sean (Hermes) start exactly that one unit, no sudo needed.
