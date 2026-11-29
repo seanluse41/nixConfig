@@ -118,16 +118,22 @@ in
           Repo: ${repo}. `git pull` first so flake.lock matches main.
           1. Edit files. Do not run git add or git commit yourself.
           2. Write what you did and what to verify to ${ws}/HANDOFF.md.
-          3. Run: hermes-rebuild "commit message"
-             It stages, rebuilds and restarts you. It commits only if the rebuild succeeds.
-          4. NEVER push to master — all changes go through a PR. The service's commit sits
+          3. STOP and ask Sean before rebuilding — never start a rebuild (especially
+             mid-conversation) without his explicit go-ahead for that specific change.
+             Only exception: he explicitly asked for this rebuild in his request.
+          4. After go-ahead, run: hermes-rebuild "commit message" as the LAST action of a
+             dedicated turn. It stages, rebuilds and restarts you. It commits only if the
+             rebuild succeeds. End the turn with "rebuild started (~N min)" and schedule a
+             one-shot cron check (~6 min out, delivery=origin) that reads rebuild.log and
+             tells Sean ok/failed — do not rely on the next session start.
+          5. NEVER push to master — all changes go through a PR. The service's commit sits
              on local master (ahead of origin). After "rebuild ok":
              git branch -f hermes/<slug> master && git push origin hermes/<slug>
              gh pr create --base master --head hermes/<slug> --title "..." --body "<what changed + what to verify>"
              Close any earlier unmerged hermes/* PR whose commits are now included in the new branch.
              Tell Sean the PR number. Do NOT reset local master — it stays ahead until Sean
              merges; the next `git pull` fast-forwards.
-          5. At the start of every session, if HANDOFF.md exists: read it and check ${ws}/rebuild.log.
+          6. At the start of every session, if HANDOFF.md exists: read it and check ${ws}/rebuild.log.
              If it ends with "rebuild ok", the change is committed: verify the units, make sure
              the PR exists (create it if not), tell Sean, delete HANDOFF.md.
              If it failed, fix the error and run hermes-rebuild again, or discard with
