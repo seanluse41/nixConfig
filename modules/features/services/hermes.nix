@@ -32,6 +32,8 @@ in
       sops.secrets."line-channel-access-token" = { };
       sops.secrets."line-channel-secret" = { };
       sops.secrets."LINE_ALLOWED_USERS" = { };
+      sops.secrets."stripe-pkey" = { };
+      sops.secrets."stripe-skey" = { };
 
       sops.templates."hermes-env" = {
         owner = "sean";
@@ -48,6 +50,10 @@ in
           LINE_ALLOWED_USERS=${config.sops.placeholder."LINE_ALLOWED_USERS"}
           LINE_HOME_CHANNEL=Ud032eceead707c6f0d708bed4318fb9e
           LINE_PUBLIC_URL=https://home-server.tail2a5164.ts.net
+          # Stripe TEST env (sean's test account, keys in secrets.yaml).
+          # stripe CLI auth: stripe ... --api-key "$STRIPE_SKEY"
+          STRIPE_PKEY=${config.sops.placeholder."stripe-pkey"}
+          STRIPE_SKEY=${config.sops.placeholder."stripe-skey"}
         '';
       };
 
