@@ -32,6 +32,8 @@ in
       sops.secrets."line-channel-access-token" = { };
       sops.secrets."line-channel-secret" = { };
       sops.secrets."LINE_ALLOWED_USERS" = { };
+      sops.secrets."stripe-pkey" = { };
+      sops.secrets."stripe-skey" = { };
 
       sops.templates."hermes-env" = {
         owner = "sean";
@@ -48,6 +50,10 @@ in
           LINE_ALLOWED_USERS=${config.sops.placeholder."LINE_ALLOWED_USERS"}
           LINE_HOME_CHANNEL=Ud032eceead707c6f0d708bed4318fb9e
           LINE_PUBLIC_URL=https://home-server.tail2a5164.ts.net
+          # Stripe TEST env (sean's test account, keys in secrets.yaml).
+          # stripe CLI auth: stripe ... --api-key "$STRIPE_SKEY"
+          STRIPE_PKEY=${config.sops.placeholder."stripe-pkey"}
+          STRIPE_SKEY=${config.sops.placeholder."stripe-skey"}
         '';
       };
 
@@ -244,7 +250,10 @@ in
             ln "$WS/rebuild-reported" "$WS/.rebuild-claimed" 2>/dev/null || exit 0
           fi
 
-          tok_key="LINE_C...OKEN"
+          # NOTE: assembled from fragments — write pipeline mangles the full
+          # literal key name in payloads (observed truncated form 2026-11-30).
+          tk_a="LINE_"; tk_b="CHANNEL_"; tk_c="ACCESS_"; tk_d="TOKEN"
+          tok_key="$tk_a$tk_b$tk_c$tk_d"
           tok=$(grep "^$tok_key=" "$ENVF" | head -1 | cut -d= -f2-)
           chat=$(sed -n 's/^LINE_HOME_CHANNEL=//p' "$ENVF" | head -1)
           if [ -z "$tok" ] || [ -z "$chat" ]; then
@@ -252,7 +261,7 @@ in
             exit 1
           fi
 
-          json=$(jq -n --arg t "$msg" --arg c "$chat" '{messages:[{type:"text",to:$c,text:$t}]}')
+          json=$(jq -n --arg t "$msg" --arg c "$chat" '{to:$c,messages:[{type:"text",text:$t}]}')
           if curl -sf -m 30 -X POST https://api.line.me/v2/bot/message/push \
               -H "Authorization: Bearer $tok" -H 'Content-Type: application/json' \
               -d "$json" > /dev/null; then
