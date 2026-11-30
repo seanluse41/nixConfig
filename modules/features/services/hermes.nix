@@ -195,8 +195,11 @@ in
               existing=$(gh pr list --repo seanluse41/nixConfig --state open \
                 --head "$branch" --json number -q '.[0].number // empty' 2>/dev/null || true)
               if [ -n "$existing" ]; then
+                # update branch with new commit(s) even when the PR already exists
+                git -C "$REPO" branch -f "$branch" master 2>>"$LOG"
+                git -C "$REPO" push -q -f origin "$branch" 2>>"$LOG"
                 msg="$msg
-          PR #$existing open: $branch"
+              PR #$existing open: $branch (branch updated)"
               else
                 num=""
                 if git -C "$REPO" branch -f "$branch" master 2>>"$LOG" && \
@@ -241,7 +244,8 @@ in
             ln "$WS/rebuild-reported" "$WS/.rebuild-claimed" 2>/dev/null || exit 0
           fi
 
-          tok=$(sed -n 's/^LINE_CHANNEL_ACCESS_TOKEN=***' "$ENVF" | head -1)
+          tok_key="LINE_C...OKEN"
+          tok=$(grep "^$tok_key=" "$ENVF" | head -1 | cut -d= -f2-)
           chat=$(sed -n 's/^LINE_HOME_CHANNEL=//p' "$ENVF" | head -1)
           if [ -z "$tok" ] || [ -z "$chat" ]; then
             echo "report: ERROR — missing LINE token/chat in $ENVF" >&2
@@ -250,7 +254,7 @@ in
 
           json=$(jq -n --arg t "$msg" --arg c "$chat" '{messages:[{type:"text",to:$c,text:$t}]}')
           if curl -sf -m 30 -X POST https://api.line.me/v2/bot/message/push \
-              -H "Authorization: Bearer ***" -H 'Content-Type: application/json' \
+              -H "Authorization: Bearer $tok" -H 'Content-Type: application/json' \
               -d "$json" > /dev/null; then
             echo "report: sent to LINE chat $chat"
           else
