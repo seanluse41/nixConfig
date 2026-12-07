@@ -32,6 +32,10 @@
       url = "github:NousResearch/hermes-agent";
     };
     copyparty.url = "github:9001/copyparty";
+    claude-desktop = {
+      url = "github:poeck/claude-desktop-nix-flake";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = inputs: inputs.flake-parts.lib.mkFlake { inherit inputs; } (inputs.import-tree ./modules);

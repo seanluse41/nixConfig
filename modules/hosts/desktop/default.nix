@@ -34,6 +34,7 @@
           ai
           blenderMcp
           mangohud
+          claude-desktop
         ];
       }
     ];
