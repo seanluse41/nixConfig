@@ -27,8 +27,8 @@
   models = {
     # Qwen3.8 27B dense @ Q6: 22.9 GB
     qwen27b = "unsloth/Qwen3.8-27B-GGUF:Q6_K";
-    # Qwen3.6 35B-A3B @ UD-Q6_K: 30.0 GB
-    qwen35b = "unsloth/Qwen3.6-35B-A3B-MTP-GGUF:UD-Q5_K_XL";
+    # Qwen4 35B-A3B @ UD-Q4_K_M: 35.2 GB (MTP head built in)
+    qwen435BA3B = "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M";
     # Gemma 4 31B @ Q4_K_M: 18.3 GB
     gemma31b = "unsloth/gemma-4-31B-it-GGUF:Q4_K_M";
     # Gemma 4 26B-A4B with QAT and mtp enabled @ 14.2 GB

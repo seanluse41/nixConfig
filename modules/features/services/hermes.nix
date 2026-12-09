@@ -97,7 +97,7 @@ in
         createUser = false;
         settings = {
           model = {
-            default = "${consts.models.qwen27b}";
+            default = "${consts.models.qwen435BA3B}";
             provider = "custom";
             base_url = "http://192.168.50.49:8033/v1";
             api_key = "local";
@@ -106,7 +106,7 @@ in
             {
               name = "aiServer";
               base_url = "http://192.168.50.49:8033/v1";
-              model = "${consts.models.qwen27b}";
+              model = "${consts.models.qwen435BA3B}";
             }
           ];
           gateway.platforms.line.enabled = true;
