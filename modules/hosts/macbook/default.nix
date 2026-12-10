@@ -24,6 +24,7 @@
       utils
       aws
       ai
+      openWebui
       (
         { config, lib, pkgs, ... }:
         {

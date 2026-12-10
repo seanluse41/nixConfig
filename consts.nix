@@ -19,6 +19,7 @@
     transmission = 9091;
     blenderMcp = 9191;
     uptimeKuma = 3001;
+    openWebui = 3080;
   };
 
   user = "sean";
