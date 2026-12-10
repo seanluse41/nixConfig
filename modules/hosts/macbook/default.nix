@@ -25,12 +25,14 @@
       aws
       ai
       (
-        { config, lib, ... }:
+        { config, lib, pkgs, ... }:
         {
           home.username = "seanluse";
           home.homeDirectory = "/Users/seanluse";
           home.stateVersion = "25.05";
           programs.home-manager.enable = true;
+
+          home.packages = [ pkgs.opencode-desktop ];
 
           sops = {
             defaultSopsFile = "${self}/secrets/secrets.yaml";

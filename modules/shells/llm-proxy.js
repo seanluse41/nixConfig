@@ -2,7 +2,7 @@
 const http = require("http");
 const https = require("https");
 
-const TARGET = "ai1-api.dev.cybozu.xyz";
+const TARGET = "ai4-api.dev.cybozu.xyz";
 
 http.createServer((req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "http://localhost:1313");
