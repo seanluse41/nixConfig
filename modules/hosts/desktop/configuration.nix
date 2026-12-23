@@ -33,6 +33,7 @@
       };
 
       documentation.enable = false;
+      programs.nix-ld.enable = true;
 
       nix.gc = {
         automatic = true;
