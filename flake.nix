@@ -33,7 +33,7 @@
     };
     copyparty.url = "github:9001/copyparty";
     claude-desktop = {
-      url = "github:poeck/claude-desktop-nix-flake";
+      url = "github:danielbodart/claude-desktop";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
