@@ -15,6 +15,7 @@
         self.nixosModules.desktopServices
         self.nixosModules.tailscale
         self.nixosModules.amdgpu
+        self.nixosModules.dictation
         inputs.sops-nix.nixosModules.sops
         inputs.home-manager.nixosModules.default
       ];
