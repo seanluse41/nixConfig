@@ -1,9 +1,12 @@
 { ... }:
 {
-  flake.nixosModules.dictation = {
-    programs.ydotool.enable = true;
-    users.users.sean.extraGroups = [ "input" "ydotool" ];
-  };
+  flake.nixosModules.dictation =
+    { pkgs, ... }:
+    {
+      programs.ydotool.enable = true;
+      users.users.sean.extraGroups = [ "input" "ydotool" ];
+      environment.systemPackages = [ pkgs.cosmic-ext-applet-privacy-indicator ];
+    };
 
   flake.homeModules.dictation =
     { pkgs, lib, ... }:
@@ -18,7 +21,8 @@
           PATH = lib.makeBinPath (with pkgs; [ coreutils which wl-clipboard ydotool ]);
         };
         settings = {
-          hotkey.key = "RIGHTCTRL"; # hold to talk
+          hotkey.key = "RIGHTCTRL"; # push to talk
+          audio.max_duration_secs = 120; # 2 minutes
           whisper = {
             model = "large-v3-turbo";
             language = [ "en" "ja" ];
@@ -27,6 +31,11 @@
             mode = "paste";
             driver_order = [ "ydotool" ];
             restore_clipboard = true;
+            notification = {
+              on_recording_start = false;
+              on_recording_stop = false;
+              on_transcription = false;
+            };
           };
         };
       };
