@@ -15,14 +15,16 @@ in
       llama =
         if hostName == "macbook" then
           pkgs.llama-cpp
-        else if hostName == "desktop" then
-          pkgs.llama-cpp-vulkan
         else
           pkgs.pkgsRocm.llama-cpp.override {
-            rocmGpuTargets = [
-              "gfx1200"
-              "gfx1201"
-            ];
+            rocmGpuTargets =
+              if hostName == "desktop" then
+                [ "gfx1100" ]
+              else
+                [
+                  "gfx1200"
+                  "gfx1201"
+                ];
           };
 
       waitForGpus = pkgs.writeShellScript "wait-for-gpus" ''

@@ -37,8 +37,8 @@
 
       nix.gc = {
         automatic = true;
-        dates = "weekly";
-        options = "--delete-older-than 7d";
+        dates = "daily";
+        options = "--delete-older-than 3d";
       };
 
       sops.defaultSopsFile = "${self}/secrets/secrets.yaml";
@@ -100,6 +100,7 @@
       networking.hostName = "nixos";
       networking.networkmanager.enable = true;
       networking.networkmanager.wifi.powersave = false;
+      networking.firewall.allowedTCPPorts = [ 5173 ];
 
       services.printing.enable = true;
       services.avahi = {
@@ -178,6 +179,8 @@
             ...
           }:
           {
+            imports = [ self.homeModules.radicle ];
+
             home.username = "sean";
             home.homeDirectory = "/home/sean";
             home.stateVersion = "25.11";
