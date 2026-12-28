@@ -7,6 +7,7 @@
     import-tree.url = "github:vic/import-tree";
     nixpkgs-hugo.url = "github:nixos/nixpkgs/c5dd43934613ae0f8ff37c59f61c507c2e8f980d";
     nixpkgs-sass.url = "github:nixos/nixpkgs/d4b3787c6d5a80780e355d09e2fcc9d56458ba29";
+    pengvln.url = "git+https://oak.radicle.garden/z2K8fticzSEZb5PF9YDFk2GHY3V3b.git";
     mac-app-util = {
       url = "github:hraban/mac-app-util";
       inputs.nixpkgs.follows = "nixpkgs";

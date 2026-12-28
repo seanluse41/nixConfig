@@ -22,6 +22,7 @@
           vscode
           git
           radicle
+          pengvln
           devPackages
           mpd
           ncmpcpp
