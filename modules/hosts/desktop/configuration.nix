@@ -153,6 +153,7 @@
       };
 
       nixpkgs.config.allowUnfree = true;
+      nixpkgs.config.allowInsecurePredicate = _: true;
 
       services.desktopManager.cosmic.enable = true;
       services.displayManager.cosmic-greeter.enable = true;
@@ -179,8 +180,6 @@
             ...
           }:
           {
-            imports = [ self.homeModules.radicle ];
-
             home.username = "sean";
             home.homeDirectory = "/home/sean";
             home.stateVersion = "25.11";

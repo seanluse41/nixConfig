@@ -21,6 +21,7 @@
           bash
           vscode
           git
+          radicle
           devPackages
           mpd
           ncmpcpp
