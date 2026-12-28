@@ -4,7 +4,7 @@
     { pkgs, ... }:
     {
       home.packages = [
-        inputs.redacted.pengvln.${pkgs.stdenv.hostPlatform.system}.default
+        inputs.pengvln.packages.${pkgs.stdenv.hostPlatform.system}.default
       ];
     };
 }

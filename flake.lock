@@ -28,11 +28,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798162587,
-        "narHash": "sha256-vJNwg0Nda0/XwJ1U1qYd2oKHa1GnaJ5XuMC7QnbzAZQ=",
+        "lastModified": 1798421741,
+        "narHash": "sha256-7idGVXhe0jH3JRU57CQBgQXc49Qi+KIjz1UrXQL4lAM=",
         "owner": "danielbodart",
         "repo": "claude-desktop",
-        "rev": "a197dbe664d4f267e4a46ffc46d28b5fbb2b1010",
+        "rev": "5739930b93ce7aa2e99aa0cf5eda2b1a84fafcf8",
         "type": "github"
       },
       "original": {
@@ -179,11 +179,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1798355537,
-        "narHash": "sha256-0lw//hT11uX0GXWeI46ackW6GYkx8fcaAVEnoK0VvAI=",
+        "lastModified": 1798437446,
+        "narHash": "sha256-QRNXhbsaMD5ftABic1bKlX5ve/4Zj7G3VxOJmIsd/U0=",
         "owner": "NousResearch",
         "repo": "hermes-agent",
-        "rev": "11b4f22439cd7b6e06dc81154e174660c6920a98",
+        "rev": "8e5936a9da31700e85ab7e98b58e4f4d34c63dde",
         "type": "github"
       },
       "original": {
@@ -220,11 +220,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798249372,
-        "narHash": "sha256-yM6W4sQ/zq3zhPxuGWHf+3YWEmdH2kLDiOzrBLToFt4=",
+        "lastModified": 1798411770,
+        "narHash": "sha256-Fq6dx5k1qIfEomYQ8AI6b6bGb654LTu9h2vHEw7RZeE=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "b6cc56a63aff4bbf35f9b147820d3ff55a4acdce",
+        "rev": "3162f22b2dec3fb49ae04d8b03f50a3cc251f086",
         "type": "github"
       },
       "original": {
@@ -295,11 +295,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797756384,
-        "narHash": "sha256-Bv8nKtl0ILD7Eat593E3jH4DOqHkiimDMb+G9YbQN5A=",
+        "lastModified": 1798363846,
+        "narHash": "sha256-m4/Px/hEb88eB3JI6fzZzzCkZIYVeFSjzyUIBO4HjLU=",
         "owner": "nix-community",
         "repo": "nix-index-database",
-        "rev": "4894db370ace3c3b695b176365a012301beff053",
+        "rev": "ba314c10f17fbbf1c07e3138c057b65af9d373cb",
         "type": "github"
       },
       "original": {
@@ -464,6 +464,41 @@
         "type": "github"
       }
     },
+    "nixpkgs_7": {
+      "locked": {
+        "lastModified": 1796087880,
+        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "pengvln": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_7",
+        "rust-overlay": "rust-overlay"
+      },
+      "locked": {
+        "lastModified": 1798269965,
+        "narHash": "sha256-n789cvslCxldicGaVO4IELAYph62Z7TET1Qqna0jl5E=",
+        "ref": "refs/heads/main",
+        "rev": "868b0c824a88fde6517187d9b02a0397a2e3ffbc",
+        "revCount": 30,
+        "type": "git",
+        "url": "https://oak.radicle.garden/z2K8fticzSEZb5PF9YDFk2GHY3V3b.git"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://oak.radicle.garden/z2K8fticzSEZb5PF9YDFk2GHY3V3b.git"
+      }
+    },
     "pyproject-build-systems": {
       "inputs": {
         "nixpkgs": [
@@ -528,8 +563,30 @@
         "nixpkgs": "nixpkgs_6",
         "nixpkgs-hugo": "nixpkgs-hugo",
         "nixpkgs-sass": "nixpkgs-sass",
+        "pengvln": "pengvln",
         "sops-nix": "sops-nix",
         "tauri-shell": "tauri-shell"
+      }
+    },
+    "rust-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "pengvln",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797093872,
+        "narHash": "sha256-qGbmxE1eJOYSeCiJwKjpc6Szh4Fn/G4E13Gd55hGqew=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "4e81a34ecf6f8bb19dd28a404b2682af0ae7f6f3",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "type": "github"
       }
     },
     "sops-nix": {
